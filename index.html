@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10120e">
+<title>Zombie Shooter</title>
+<style>
+  :root {
+    --bg: #10120e;
+    --panel: #171b14;
+    --line: #3c4332;
+    --text: #e7e2d4;
+    --muted: #a39e8c;
+    --amber: #e0b15a;
+    --blood: #c4372f;
+    --blood-hot: #d84b42;
+    --hp: #8aa85a;
+    --hp-low: #d84b42;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  }
+
+  body { position: fixed; inset: 0; }
+
+  [hidden] { display: none !important; }
+
+  #c {
+    position: fixed;
+    inset: 0;
+    display: block;
+    touch-action: none;
+    background: #0e100c;
+  }
+
+  #c.aiming { cursor: none; }
+
+  button { cursor: pointer; font: inherit; color: inherit; }
+
+  button:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .top, .bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      0
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .bottom {
+    top: auto;
+    bottom: 0;
+    align-items: flex-end;
+    padding:
+      0
+      calc(12px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .stat span,
+  .label span,
+  .eyebrow {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat strong,
+  .label strong,
+  .ammo-btn strong {
+    display: block;
+    font-size: clamp(18px, 3vw, 28px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  }
+
+  .stat.center { text-align: center; }
+
+  .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
+
+  .hud-btn, .ammo-btn {
+    pointer-events: auto;
+    background: rgba(16, 18, 14, 0.82);
+    color: var(--text);
+    border: 1px solid var(--line);
+    min-height: 40px;
+    padding: 6px 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .hud-btn:hover, .ammo-btn:hover { border-color: var(--amber); }
+
+  .health {
+    width: clamp(148px, 34vw, 280px);
+  }
+
+  .label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+  }
+
+  .label strong {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+
+  .track {
+    height: 8px;
+    background: #0b0d0a;
+    border: 1px solid #2a3124;
+  }
+
+  .track > i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--hp);
+  }
+
+  .health.low .track > i { background: var(--hp-low); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .health.low .track > i { animation: pulse 0.8s ease-in-out infinite; }
+  }
+
+  @keyframes pulse {
+    50% { filter: brightness(1.35); }
+  }
+
+  .ammo-btn {
+    text-align: left;
+    min-width: 112px;
+  }
+
+  .ammo-btn strong { font-size: 16px; letter-spacing: 0.04em; }
+
+  #pips {
+    display: flex;
+    gap: 3px;
+    margin: 6px 0 4px;
+  }
+
+  #pips i {
+    width: 6px;
+    height: 12px;
+    background: #2a3124;
+    display: block;
+  }
+
+  #pips i.on { background: var(--amber); }
+
+  .reload-track { display: block; height: 3px; background: #2a3124; }
+  .reload-track > i { display: block; height: 100%; width: 0; background: var(--amber); }
+
+  #banner {
+    position: fixed;
+    z-index: 2;
+    top: calc(68px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    pointer-events: none;
+    width: min(92vw, 640px);
+  }
+
+  #banner h2 {
+    margin: 2px 0 0;
+    font-size: clamp(28px, 6vw, 56px);
+    line-height: 0.9;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 #000, 0 10px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  #banner p { margin: 8px 0 0; color: var(--text); text-shadow: 0 1px 2px #000; }
+
+  #banner .eyebrow { color: var(--amber); text-shadow: none; }
+
+  #screen {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 8, 5, 0.62);
+    padding: 16px;
+  }
+
+  .panel {
+    width: min(560px, calc(100vw - 28px));
+    max-height: min(92vh, 760px);
+    overflow: auto;
+    touch-action: pan-y;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--blood);
+    padding: 22px 22px 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  }
+
+  h1, h2 { font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  h1 { margin: 0; font-size: clamp(40px, 9vw, 72px); line-height: 0.88; }
+  .panel h2 { margin: 0; font-size: clamp(28px, 5vw, 40px); line-height: 1; }
+
+  .lede { color: var(--muted); margin: 12px 0 16px; line-height: 1.45; }
+
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 22px;
+    margin: 0 0 16px;
+  }
+
+  @media (max-width: 640px) {
+    .cols { grid-template-columns: 1fr; }
+  }
+
+  .cols h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+
+  .cols ul { margin: 0; padding: 0; list-style: none; }
+  .cols li { margin: 0 0 4px; font-size: 14px; line-height: 1.35; color: var(--text); }
+
+  kbd {
+    font-family: inherit;
+    font-size: 0.85em;
+    border: 1px solid var(--line);
+    background: #10140e;
+    padding: 0 4px;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  button.primary {
+    background: var(--blood);
+    color: #fff8f4;
+    border: 0;
+    min-height: 48px;
+    padding: 12px 18px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 800;
+  }
+
+  button.primary:hover { background: var(--blood-hot); }
+
+  button.ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    min-height: 48px;
+    padding: 12px 14px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  button.ghost:hover { border-color: var(--amber); }
+
+  .meta { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+  .meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .stats-end { margin: 14px 0; }
+  .stats-end p { margin: 4px 0; font-size: 18px; }
+  .stats-end strong { font-variant-numeric: tabular-nums; }
+  #new-best { color: var(--amber); letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
+
+  noscript {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #10120e;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="600" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="stat">
+      <span>Score</span>
+      <strong id="score">0</strong>
+    </div>
+    <div class="stat center">
+      <span>Wave</span>
+      <strong id="wave">1</strong>
+    </div>
+    <div class="hud-actions">
+      <button type="button" id="btn-mute" class="hud-btn" aria-label="Unmute sound">Sound off</button>
+      <button type="button" id="btn-pause" class="hud-btn">Pause</button>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="health" id="hp-wrap">
+      <div class="label">
+        <span>Health</span>
+        <strong id="hp-num">100</strong>
+      </div>
+      <div class="track" aria-hidden="true"><i id="hp-fill"></i></div>
+    </div>
+    <div class="stat center">
+      <span>Remaining</span>
+      <strong id="remain">0</strong>
+    </div>
+    <button type="button" id="btn-reload" class="ammo-btn" aria-label="Reload">
+      <span>Ammo</span>
+      <strong id="ammo-num">12/12</strong>
+      <span id="pips"></span>
+      <span class="reload-track" aria-hidden="true"><i id="reload-fill"></i></span>
+    </button>
+  </div>
+</div>
+
+<div id="banner" hidden role="status" aria-live="polite">
+  <p class="eyebrow" id="banner-kicker">Incoming</p>
+  <h2 id="banner-title">Wave 1</h2>
+  <p id="banner-sub"></p>
+</div>
+
+<div id="screen">
+  <div class="panel" id="panel-menu">
+    <p class="eyebrow">Night shift</p>
+    <h1>Zombie<br>Shooter</h1>
+    <p class="lede">Hold the yard. They come from the edges. Do not let them reach you.</p>
+    <div class="cols">
+      <div>
+        <h3>Desktop</h3>
+        <ul>
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to move</li>
+          <li>Mouse aims, hold click to fire</li>
+          <li><kbd>R</kbd> reloads, empty mags reload themselves</li>
+          <li><kbd>P</kbd> or <kbd>Esc</kbd> pauses, <kbd>M</kbd> mutes</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Mobile</h3>
+        <ul>
+          <li>Drag the left side to move</li>
+          <li>Hold the right side to aim and fire</li>
+          <li>Tap the ammo counter to reload</li>
+          <li>Pause and sound sit at the top</li>
+        </ul>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-start" class="primary" autofocus>Start</button>
+      <button type="button" id="btn-mute-menu" class="ghost" aria-label="Unmute sound">Sound off</button>
+    </div>
+    <p class="meta">Best <strong id="menu-best">—</strong>. Sound stays off until you turn it on.</p>
+  </div>
+
+  <div class="panel" id="panel-pause" hidden>
+    <p class="eyebrow">Hold</p>
+    <h2>Paused</h2>
+    <p class="lede">The yard waits. Resume when you are ready.</p>
+    <div class="actions">
+      <button type="button" id="btn-resume" class="primary">Resume</button>
+      <button type="button" id="btn-restart-pause" class="ghost">Restart</button>
+      <button type="button" id="btn-mute-pause" class="ghost" aria-label="Unmute sound">Sound off</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-over" hidden>
+    <p class="eyebrow">Run over</p>
+    <h2>You died</h2>
+    <div class="stats-end">
+      <p>Score <strong id="final-score">0</strong></p>
+      <p>Wave <strong id="final-wave">1</strong></p>
+      <p>Best <strong id="final-best">—</strong></p>
+      <p id="new-best" hidden>New best.</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-restart" class="primary">Restart</button>
+    </div>
+  </div>
+</div>
+
+<noscript><p>Zombie Shooter needs JavaScript.</p></noscript>
+
+<script>
+(() => {
+  'use strict';
+
+  const MAG = 12;
+  const FIRE_INTERVAL = 0.135;
+  const RELOAD_TIME = 1.05;
+  const BULLET_DMG = 18;
+  const PLAYER_MAX_HP = 100;
+  const IFRAME = 0.42;
+  const BEST_KEY = 'zombie-shooter-best';
+  const JOY_RADIUS = 58;
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const el = (id) => document.getElementById(id);
+  const elHud = el('hud');
+  const elScore = el('score');
+  const elWave = el('wave');
+  const elHpNum = el('hp-num');
+  const elHpFill = el('hp-fill');
+  const elHpWrap = el('hp-wrap');
+  const elRemain = el('remain');
+  const elAmmoNum = el('ammo-num');
+  const elPips = el('pips');
+  const elReloadFill = el('reload-fill');
+  const elBanner = el('banner');
+  const elKicker = el('banner-kicker');
+  const elBannerTitle = el('banner-title');
+  const elBannerSub = el('banner-sub');
+  const elScreen = el('screen');
+  const elMenu = el('panel-menu');
+  const elPause = el('panel-pause');
+  const elOver = el('panel-over');
+  const elMenuBest = el('menu-best');
+  const elFinalScore = el('final-score');
+  const elFinalWave = el('final-wave');
+  const elFinalBest = el('final-best');
+  const elNewBest = el('new-best');
+  const muteButtons = [el('btn-mute'), el('btn-mute-menu'), el('btn-mute-pause')];
+
+  const ground = document.createElement('canvas');
+  const gctx = ground.getContext('2d');
+
+  const keys = new Set();
+  const player = {
+    x: 0, y: 0, aim: -Math.PI / 2, phase: 0,
+    hp: PLAYER_MAX_HP, iframe: 0, r: 14
+  };
+  const mouse = { x: 0, y: 0, valid: false, down: false, id: null };
+  const joy = { id: null, on: false, ox: 0, oy: 0, dx: 0, dy: 0 };
+  const aimTouch = { id: null, active: false, x: 0, y: 0 };
+
+  const zombies = [];
+  const bullets = [];
+  const particles = [];
+  const flashes = [];
+  const floaters = [];
+  const decals = [];
+  const decor = [];
+
+  let dpr = 1;
+  let viewW = 800;
+  let viewH = 600;
+  let mode = 'menu';
+  let score = 0;
+  let best = readBest();
+  let wave = 1;
+  let queued = 0;
+  let brutesQueued = 0;
+  let spawnCd = 0;
+  let spawnEvery = 0.8;
+  let flow = 'intro';
+  let bannerUntil = 0;
+  let bannerWanted = false;
+  let ammo = MAG;
+  let reload = 0;
+  let fireCd = 0;
+  let shx = 0;
+  let shy = 0;
+  let hurtVignette = 0;
+  let lastPointer = 'mouse';
+  let clock = 0;
+  let skipDt = false;
+  let lastTs = 0;
+  let muted = true;
+  let audioCtx = null;
+  let noiseBuf = null;
+  const pipEls = [];
+
+  function readBest() {
+    try { return Number(localStorage.getItem(BEST_KEY)) || 0; }
+    catch (err) { return 0; }
+  }
+
+  function writeBest(n) {
+    try { localStorage.setItem(BEST_KEY, String(n)); }
+    catch (err) { /* private mode */ }
+  }
+
+  function formatBest(n) { return n > 0 ? String(n) : '—'; }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function lerpAngle(a, b, t) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * t;
+  }
+
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function pathRoundRect(x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function mixWhite(hex, t) {
+    if (t <= 0) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    const k = Math.min(1, t);
+    return 'rgb(' +
+      Math.round(r + (255 - r) * k) + ',' +
+      Math.round(g + (255 - g) * k) + ',' +
+      Math.round(b + (255 - b) * k) + ')';
+  }
+
+  function travelBase() {
+    const span = (viewW + viewH) * 0.25;
+    const travel = clamp(span / 170, 3.3, 6.2);
+    return span / travel;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    viewW = Math.max(1, window.innerWidth);
+    viewH = Math.max(1, window.innerHeight);
+    canvas.width = Math.max(1, Math.round(viewW * dpr));
+    canvas.height = Math.max(1, Math.round(viewH * dpr));
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    buildGround();
+    if (mode === 'menu') {
+      player.x = viewW / 2;
+      player.y = viewH / 2;
+      layoutDecor();
+    } else {
+      clampPlayer();
+    }
+  }
+
+  function buildGround() {
+    if (!gctx) return;
+    const rand = mulberry32(0xC0FFEE);
+    ground.width = Math.max(1, Math.round(viewW * dpr));
+    ground.height = Math.max(1, Math.round(viewH * dpr));
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.fillStyle = '#141710';
+    gctx.fillRect(0, 0, viewW, viewH);
+
+    const pool = gctx.createRadialGradient(
+      viewW * 0.5, viewH * 0.46, 30,
+      viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.62
+    );
+    pool.addColorStop(0, 'rgba(92, 84, 52, 0.2)');
+    pool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    gctx.fillStyle = pool;
+    gctx.fillRect(0, 0, viewW, viewH);
+
+    gctx.strokeStyle = 'rgba(186, 196, 150, 0.045)';
+    gctx.lineWidth = 1;
+    const step = 56;
+    for (let x = step; x < viewW; x += step) {
+      gctx.beginPath();
+      gctx.moveTo(x + 0.5, 0);
+      gctx.lineTo(x + 0.5, viewH);
+      gctx.stroke();
+    }
+    for (let y = step; y < viewH; y += step) {
+      gctx.beginPath();
+      gctx.moveTo(0, y + 0.5);
+      gctx.lineTo(viewW, y + 0.5);
+      gctx.stroke();
+    }
+
+    gctx.strokeStyle = 'rgba(224, 177, 90, 0.13)';
+    gctx.lineWidth = 2;
+    gctx.beginPath();
+    gctx.arc(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.16, 0, Math.PI * 2);
+    gctx.stroke();
+    gctx.strokeStyle = 'rgba(224, 177, 90, 0.06)';
+    gctx.beginPath();
+    gctx.arc(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.16 + 10, 0, Math.PI * 2);
+    gctx.stroke();
+
+    const area = viewW * viewH;
+    const specks = Math.min(1100, Math.floor(area / 1600));
+    for (let i = 0; i < specks; i++) {
+      gctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.22)';
+      const s = 1 + rand() * 2.4;
+      gctx.fillRect(rand() * viewW, rand() * viewH, s, s * (0.6 + rand()));
+    }
+
+    gctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    gctx.lineWidth = 1;
+    const cracks = Math.min(28, Math.floor(area / 80000) + 8);
+    for (let i = 0; i < cracks; i++) {
+      let x = rand() * viewW;
+      let y = rand() * viewH;
+      gctx.beginPath();
+      gctx.moveTo(x, y);
+      const turns = 2 + (rand() * 3) | 0;
+      for (let k = 0; k < turns; k++) {
+        x += (rand() - 0.5) * 90;
+        y += (rand() - 0.5) * 90;
+        gctx.lineTo(x, y);
+      }
+      gctx.stroke();
+    }
+
+    const stains = Math.min(18, Math.floor(area / 120000) + 5);
+    for (let i = 0; i < stains; i++) {
+      gctx.fillStyle = rand() > 0.7 ? 'rgba(70, 24, 18, 0.18)' : 'rgba(20, 28, 16, 0.28)';
+      gctx.beginPath();
+      gctx.ellipse(rand() * viewW, rand() * viewH, 10 + rand() * 36, 6 + rand() * 16, rand() * 3, 0, Math.PI * 2);
+      gctx.fill();
+    }
+
+    gctx.strokeStyle = 'rgba(86, 98, 58, 0.22)';
+    gctx.lineWidth = 1;
+    const tufts = Math.min(80, Math.floor(area / 18000));
+    for (let i = 0; i < tufts; i++) {
+      const x = rand() * viewW;
+      const y = rand() * viewH;
+      gctx.beginPath();
+      gctx.moveTo(x, y);
+      gctx.lineTo(x + (rand() - 0.5) * 8, y - 4 - rand() * 7);
+      gctx.moveTo(x, y);
+      gctx.lineTo(x + 3 + rand() * 4, y - 3 - rand() * 6);
+      gctx.stroke();
+    }
+
+    gctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+    gctx.lineWidth = 8;
+    gctx.strokeRect(10, 10, viewW - 20, viewH - 20);
+    gctx.strokeStyle = 'rgba(186, 176, 140, 0.08)';
+    gctx.lineWidth = 2;
+    gctx.strokeRect(16, 16, viewW - 32, viewH - 32);
+  }
+
+  function layoutDecor() {
+    if (!decor.length) {
+      for (let i = 0; i < 4; i++) {
+        decor.push({
+          edge: i < 2 ? 'top' : 'bottom',
+          x: (i + 0.5) * (viewW / 4),
+          y: 0,
+          dir: i % 2 === 0 ? 1 : -1,
+          phase: i * 1.3,
+          type: i === 1 ? 'brute' : 'walker',
+          speed: 26 + i * 6,
+          r: i === 1 ? 20 : 13,
+          hp: 1,
+          maxHp: 1,
+          flash: 0,
+          angle: 0,
+          shirt: i % 2 ? '#3a332c' : '#3e4634',
+          isDecor: true
+        });
+      }
+    }
+    for (let i = 0; i < decor.length; i++) {
+      const d = decor[i];
+      d.y = d.edge === 'top' ? 46 : viewH - 54;
+      d.x = clamp(d.x, -20, viewW + 20);
+    }
+  }
+
+  function clampPlayer() {
+    const minX = Math.min(player.r + 8, viewW / 2);
+    const maxX = Math.max(viewW - player.r - 8, viewW / 2);
+    const minY = Math.min(player.r + 8, viewH / 2);
+    const maxY = Math.max(viewH - player.r - 8, viewH / 2);
+    player.x = clamp(player.x, minX, maxX);
+    player.y = clamp(player.y, minY, maxY);
+  }
+
+  function eventPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || viewW;
+    const h = rect.height || viewH;
+    return {
+      x: (e.clientX - rect.left) * (viewW / w),
+      y: (e.clientY - rect.top) * (viewH / h)
+    };
+  }
+
+  function aimAt(x, y) {
+    const dx = x - player.x;
+    const dy = y - player.y;
+    if (dx * dx + dy * dy < 9) return;
+    player.aim = Math.atan2(dy, dx);
+  }
+
+  function onPointerDown(e) {
+    lastPointer = e.pointerType || 'mouse';
+    if (e.pointerType === 'mouse') {
+      if (e.button !== 0) return;
+      const p = eventPos(e);
+      mouse.x = p.x;
+      mouse.y = p.y;
+      mouse.valid = true;
+      mouse.down = mode === 'play';
+      mouse.id = e.pointerId;
+      return;
+    }
+    if (mode !== 'play') return;
+    const p = eventPos(e);
+    if (p.x < viewW * 0.5 && joy.id == null) {
+      joy.id = e.pointerId;
+      joy.on = true;
+      joy.ox = p.x;
+      joy.oy = p.y;
+      joy.dx = 0;
+      joy.dy = 0;
+    } else if (aimTouch.id == null) {
+      aimTouch.id = e.pointerId;
+      aimTouch.active = true;
+      aimTouch.x = p.x;
+      aimTouch.y = p.y;
+    } else if (joy.id == null) {
+      joy.id = e.pointerId;
+      joy.on = true;
+      joy.ox = p.x;
+      joy.oy = p.y;
+      joy.dx = 0;
+      joy.dy = 0;
+    }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  }
+
+  function onPointerMove(e) {
+    const p = eventPos(e);
+    if ((e.pointerType || 'mouse') === 'mouse') {
+      lastPointer = 'mouse';
+      mouse.x = p.x;
+      mouse.y = p.y;
+      mouse.valid = true;
+    }
+    if (e.pointerId === joy.id) {
+      let dx = p.x - joy.ox;
+      let dy = p.y - joy.oy;
+      const mag = Math.hypot(dx, dy);
+      if (mag > JOY_RADIUS) {
+        dx = dx / mag * JOY_RADIUS;
+        dy = dy / mag * JOY_RADIUS;
+      }
+      joy.dx = dx;
+      joy.dy = dy;
+    }
+    if (e.pointerId === aimTouch.id) {
+      aimTouch.x = p.x;
+      aimTouch.y = p.y;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (e.pointerId === mouse.id) {
+      mouse.down = false;
+      mouse.id = null;
+    }
+    if (e.pointerId === joy.id) {
+      joy.id = null;
+      joy.on = false;
+      joy.dx = 0;
+      joy.dy = 0;
+    }
+    if (e.pointerId === aimTouch.id) {
+      aimTouch.id = null;
+      aimTouch.active = false;
+    }
+  }
+
+  function clearPointers() {
+    mouse.down = false;
+    mouse.id = null;
+    joy.id = null;
+    joy.on = false;
+    joy.dx = 0;
+    joy.dy = 0;
+    aimTouch.id = null;
+    aimTouch.active = false;
+  }
+
+  function ensureAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      const len = Math.floor(audioCtx.sampleRate * 0.25);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function tone(freq, dur, type, gainV, slide) {
+    if (muted || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(40, freq), t);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t + dur);
+    gain.gain.setValueAtTime(gainV, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  function noise(dur, gainV, freq, type) {
+    if (muted || !audioCtx || !noiseBuf) return;
+    const t = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = type || 'lowpass';
+    filter.frequency.value = freq;
+    filter.Q.value = 0.7;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(gainV, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(t, Math.random() * 0.15);
+    src.stop(t + dur);
+  }
+
+  function playShot() {
+    if (muted || !audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    noise(0.07, 0.16, 1600, 'highpass');
+    tone(150, 0.06, 'triangle', 0.05, 0.45);
+  }
+
+  function playHit() { noise(0.05, 0.07, 480, 'lowpass'); }
+
+  function playDeath() {
+    noise(0.12, 0.1, 240, 'lowpass');
+    tone(86, 0.16, 'triangle', 0.05, 0.4);
+  }
+
+  function playHurt() { tone(130, 0.18, 'sawtooth', 0.05, 0.35); }
+
+  function playReload() { tone(480, 0.04, 'square', 0.03, 0.7); }
+
+  function playReloadDone() { tone(720, 0.045, 'square', 0.035, 1); }
+
+  function playStinger() {
+    if (muted || !audioCtx) return;
+    tone(196, 0.1, 'triangle', 0.04, 1);
+    window.setTimeout(() => tone(294, 0.12, 'triangle', 0.04, 1), 110);
+  }
+
+  function syncMuteButtons() {
+    const label = muted ? 'Sound off' : 'Sound on';
+    const aria = muted ? 'Unmute sound' : 'Mute sound';
+    for (let i = 0; i < muteButtons.length; i++) {
+      muteButtons[i].textContent = label;
+      muteButtons[i].setAttribute('aria-label', aria);
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (!muted) ensureAudio();
+    syncMuteButtons();
+  }
+
+  function showBanner(kicker, title, sub) {
+    bannerWanted = true;
+    setText(elKicker, kicker);
+    setText(elBannerTitle, title);
+    setText(elBannerSub, sub);
+    elBanner.hidden = mode !== 'play';
+  }
+
+  function hideBanner() {
+    bannerWanted = false;
+    elBanner.hidden = true;
+  }
+
+  function setMode(next) {
+    mode = next;
+    elScreen.hidden = mode === 'play';
+    elHud.hidden = mode !== 'play';
+    elMenu.hidden = mode !== 'menu';
+    elPause.hidden = mode !== 'pause';
+    elOver.hidden = mode !== 'over';
+    canvas.classList.toggle('aiming', mode === 'play');
+    if (mode !== 'play') {
+      clearPointers();
+      shx = 0;
+      shy = 0;
+    }
+    elBanner.hidden = !(bannerWanted && mode === 'play');
+    if (mode === 'pause') el('btn-resume').focus();
+    if (mode === 'over') el('btn-restart').focus();
+    if (mode === 'menu' || mode === 'play') {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.blur && mode === 'play') active.blur();
+    }
+  }
+
+  function togglePause() {
+    if (mode === 'play') setMode('pause');
+    else if (mode === 'pause') {
+      skipDt = true;
+      setMode('play');
+    }
+  }
+
+  function wavePlan(n) {
+    const count = Math.min(28, 5 + (n - 1) * 2);
+    let brutes = 0;
+    if (n >= 3) {
+      const frac = Math.min(0.38, 0.12 + (n - 3) * 0.03);
+      brutes = Math.max(1, Math.min(count - 2, Math.round(count * frac)));
+    }
+    const interval = Math.max(0.26, 0.86 - (n - 1) * 0.035);
+    return { count: count, brutes: brutes, interval: interval };
+  }
+
+  function zombieStats(type, waveNum) {
+    if (type === 'brute') {
+      return {
+        hp: 72 + waveNum * 8,
+        speedMul: 0.7,
+        r: 20,
+        dmg: 16,
+        score: 250
+      };
+    }
+    return {
+      hp: 28 + waveNum * 4,
+      speedMul: 1,
+      r: 13,
+      dmg: 9,
+      score: 100
+    };
+  }
+
+  function beginWave(n) {
+    wave = n;
+    const plan = wavePlan(n);
+    queued = plan.count;
+    brutesQueued = plan.brutes;
+    spawnEvery = plan.interval;
+    spawnCd = 0.22;
+    flow = 'intro';
+    bannerUntil = n === 1 ? 1.65 : 1.15;
+    ammo = MAG;
+    reload = 0;
+    let sub = 'They are at the edges.';
+    if (n === 3) sub = 'Brutes are in the pack.';
+    else if (n > 1) sub = 'More of them. A little meaner.';
+    showBanner('Incoming', 'Wave ' + n, sub);
+    if (n > 1) playStinger();
+  }
+
+  function resetRun() {
+    zombies.length = 0;
+    bullets.length = 0;
+    particles.length = 0;
+    flashes.length = 0;
+    floaters.length = 0;
+    decals.length = 0;
+    score = 0;
+    ammo = MAG;
+    reload = 0;
+    fireCd = 0;
+    shx = 0;
+    shy = 0;
+    hurtVignette = 0;
+    player.hp = PLAYER_MAX_HP;
+    player.iframe = 0;
+    player.phase = 0;
+    player.aim = -Math.PI / 2;
+    player.x = viewW / 2;
+    player.y = viewH / 2;
+    player.r = 14;
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetRun();
+    setMode('play');
+    beginWave(1);
+    skipDt = true;
+  }
+
+  function endGame() {
+    if (mode === 'over') return;
+    const isNew = score > best;
+    if (isNew) {
+      best = score;
+      writeBest(best);
+    }
+    setText(elFinalScore, String(score));
+    setText(elFinalWave, String(wave));
+    setText(elFinalBest, formatBest(best));
+    setText(elMenuBest, formatBest(best));
+    elNewBest.hidden = !isNew;
+    hurtVignette = 1;
+    addShake(16);
+    playHurt();
+    setMode('over');
+  }
+
+  function tryReload() {
+    if (mode !== 'play') return;
+    if (reload > 0 || ammo === MAG) return;
+    reload = RELOAD_TIME;
+    playReload();
+  }
+
+  function addShake(mag) {
+    const k = reducedMotion() ? 0.25 : 1;
+    shx += (Math.random() - 0.5) * mag * 2 * k;
+    shy += (Math.random() - 0.5) * mag * 2 * k;
+  }
+
+  function burst(x, y, angle, count, speed, kind) {
+    for (let i = 0; i < count; i++) {
+      const spread = kind === 'spark' ? 0.7 : 2.1;
+      const a = angle + (Math.random() - 0.5) * spread;
+      const s = speed * (0.35 + Math.random() * 0.8);
+      const life = kind === 'spark' ? 0.05 + Math.random() * 0.06 : 0.22 + Math.random() * 0.32;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        life: life,
+        max: life,
+        r: kind === 'spark' ? 1.4 : 1.3 + Math.random() * 2.1,
+        color: kind === 'spark' ? '#ffd27a' : (Math.random() < 0.28 ? '#5c1210' : '#a3201c'),
+        shape: 'dot'
+      });
+    }
+    if (particles.length > 240) particles.splice(0, particles.length - 240);
+  }
+
+  function addDecal(x, y, r) {
+    decals.push({
+      x: x,
+      y: y,
+      rx: r * (0.7 + Math.random() * 0.8),
+      ry: r * (0.35 + Math.random() * 0.35),
+      rot: Math.random() * Math.PI,
+      a: 0.28 + Math.random() * 0.22
+    });
+    if (decals.length > 90) decals.shift();
+  }
+
+  function spawnPos() {
+    const margin = 26;
+    const side = (Math.random() * 4) | 0;
+    if (side === 0) return { x: -margin, y: Math.random() * viewH };
+    if (side === 1) return { x: viewW + margin, y: Math.random() * viewH };
+    if (side === 2) return { x: Math.random() * viewW, y: -margin };
+    return { x: Math.random() * viewW, y: viewH + margin };
+  }
+
+  function spawnOne() {
+    let type = 'walker';
+    if (brutesQueued > 0 && (brutesQueued >= queued || Math.random() < brutesQueued / queued)) {
+      type = 'brute';
+    }
+    if (type === 'brute') brutesQueued--;
+    queued--;
+    const stats = zombieStats(type, wave);
+    const base = travelBase();
+    const waveMul = Math.min(1.42, 1 + (wave - 1) * 0.04);
+    const p = spawnPos();
+    const shirts = ['#3e4634', '#3a332c', '#443028', '#2f382c'];
+    zombies.push({
+      type: type,
+      x: p.x,
+      y: p.y,
+      angle: Math.atan2(player.y - p.y, player.x - p.x),
+      phase: Math.random() * Math.PI * 2,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      speed: base * waveMul * stats.speedMul,
+      r: stats.r,
+      dmg: stats.dmg,
+      score: stats.score,
+      flash: 0,
+      attackCd: 0.2 + Math.random() * 0.3,
+      shirt: shirts[(Math.random() * shirts.length) | 0]
+    });
+  }
+
+  function updateFlow(dt) {
+    if (flow === 'intro' || flow === 'clear') {
+      bannerUntil -= dt;
+      if (bannerUntil > 0) return;
+      if (flow === 'clear') {
+        beginWave(wave + 1);
+        return;
+      }
+      flow = 'fight';
+      hideBanner();
+    }
+    if (flow === 'fight' && queued > 0) {
+      spawnCd -= dt;
+      let guard = 0;
+      while (spawnCd <= 0 && queued > 0 && guard < 4) {
+        spawnOne();
+        spawnCd += spawnEvery;
+        guard++;
+      }
+    }
+    if (flow === 'fight' && queued === 0 && zombies.length === 0 && mode === 'play') {
+      const heal = Math.min(12, PLAYER_MAX_HP - player.hp);
+      player.hp += heal;
+      flow = 'clear';
+      bannerUntil = 2.15;
+      const sub = heal > 0 ? 'Brief rest. Health +' + heal + '.' : 'Brief rest. Reload if you need it.';
+      showBanner('Cleared', 'Wave ' + wave + ' cleared', sub);
+    }
+  }
+
+  function updatePlayer(dt) {
+    let mx = 0;
+    let my = 0;
+    if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+    if (keys.has('d') || keys.has('arrowright')) mx += 1;
+    if (keys.has('w') || keys.has('arrowup')) my -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) my += 1;
+    if (joy.on) {
+      const jlen = Math.hypot(joy.dx, joy.dy);
+      if (jlen > 10) {
+        mx += joy.dx / JOY_RADIUS;
+        my += joy.dy / JOY_RADIUS;
+      }
+    }
+    const len = Math.hypot(mx, my);
+    if (len > 1) {
+      mx /= len;
+      my /= len;
+    }
+    const moving = len > 0.08;
+    const speed = travelBase() * 1.7;
+    player.x += mx * speed * dt;
+    player.y += my * speed * dt;
+    clampPlayer();
+    player.phase += dt * (moving ? 10.5 : 1.5);
+    player.iframe = Math.max(0, player.iframe - dt);
+
+    if (aimTouch.active) aimAt(aimTouch.x, aimTouch.y);
+    else if (lastPointer !== 'touch' && mouse.valid) aimAt(mouse.x, mouse.y);
+    else if (moving) player.aim = Math.atan2(my, mx);
+
+    if (reload > 0) {
+      reload -= dt;
+      if (reload <= 0) {
+        reload = 0;
+        ammo = MAG;
+        playReloadDone();
+      }
+    } else {
+      fireCd -= dt;
+      const firing = mouse.down || aimTouch.active;
+      if (firing && fireCd <= 0) {
+        if (ammo <= 0) tryReload();
+        else shoot();
+      }
+    }
+  }
+
+  function shoot() {
+    const spread = (Math.random() - 0.5) * 0.035;
+    const a = player.aim + spread;
+    const muzzle = 20;
+    const mx = player.x + Math.cos(a) * muzzle;
+    const my = player.y + Math.sin(a) * muzzle;
+    const bSpeed = Math.max(viewW, viewH) * 1.65;
+    bullets.push({
+      x: mx,
+      y: my,
+      px: mx,
+      py: my,
+      vx: Math.cos(a) * bSpeed,
+      vy: Math.sin(a) * bSpeed,
+      life: 0.7
+    });
+    flashes.push({ x: mx, y: my, a: a, life: 0.045, max: 0.045 });
+    burst(mx, my, a, 3, 260, 'spark');
+    const side = a + Math.PI / 2;
+    const life = 0.32;
+    particles.push({
+      x: mx,
+      y: my,
+      vx: Math.cos(side) * 110 - Math.cos(a) * 30,
+      vy: Math.sin(side) * 110 - Math.sin(a) * 30,
+      life: life,
+      max: life,
+      r: 1.7,
+      color: '#d2b072',
+      shape: 'rect',
+      rot: Math.random() * 3
+    });
+    ammo--;
+    fireCd = FIRE_INTERVAL;
+    playShot();
+    if (ammo === 0) tryReload();
+  }
+
+  function updateZombies(dt) {
+    for (let i = 0; i < zombies.length; i++) {
+      if (mode !== 'play') return;
+      const z = zombies[i];
+      const dx = player.x - z.x;
+      const dy = player.y - z.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      z.x += nx * z.speed * dt;
+      z.y += ny * z.speed * dt;
+      const target = Math.atan2(dy, dx);
+      z.angle = lerpAngle(z.angle, target, 1 - Math.exp(-9 * dt));
+      z.phase += dt * (7 + z.speed * 0.02);
+      z.flash = Math.max(0, z.flash - dt / 0.09);
+      z.attackCd = Math.max(0, z.attackCd - dt);
+      const reach = player.r + z.r - 3;
+      if (dist < reach && z.attackCd <= 0 && player.iframe <= 0) {
+        player.hp = Math.max(0, player.hp - z.dmg);
+        player.iframe = IFRAME;
+        z.attackCd = 0.62;
+        player.x += nx * 12;
+        player.y += ny * 12;
+        clampPlayer();
+        hurtVignette = 1;
+        addShake(z.type === 'brute' ? 11 : 7);
+        playHurt();
+        if (player.hp <= 0) {
+          player.hp = 0;
+          endGame();
+          return;
+        }
+      }
+    }
+  }
+
+  function separateZombies() {
+    for (let i = 0; i < zombies.length; i++) {
+      for (let j = i + 1; j < zombies.length; j++) {
+        const a = zombies[i];
+        const b = zombies[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy);
+        const min = (a.r + b.r) * 0.72;
+        if (dist === 0) {
+          a.x -= 0.5;
+          dist = 0.5;
+          dx = 0.5;
+          dy = 0;
+        }
+        if (dist < min) {
+          const push = (min - dist) * 0.5;
+          dx /= dist;
+          dy /= dist;
+          a.x -= dx * push;
+          a.y -= dy * push;
+          b.x += dx * push;
+          b.y += dy * push;
+        }
+      }
+    }
+  }
+
+  function segmentHitT(x1, y1, x2, y2, cx, cy, r) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const fx = x1 - cx;
+    const fy = y1 - cy;
+    const a = dx * dx + dy * dy;
+    const r2 = r * r;
+    if (a < 1e-6) return (fx * fx + fy * fy <= r2) ? 0 : -1;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - r2;
+    let disc = b * b - 4 * a * c;
+    if (disc < 0) return -1;
+    disc = Math.sqrt(disc);
+    const t1 = (-b - disc) / (2 * a);
+    const t2 = (-b + disc) / (2 * a);
+    if (t1 >= 0 && t1 <= 1) return t1;
+    if (t2 >= 0 && t2 <= 1) return t2;
+    if (t1 < 0 && t2 > 0) return 0;
+    return -1;
+  }
+
+  function killAt(index, angle) {
+    const z = zombies[index];
+    const count = z.type === 'brute' ? 26 : 16;
+    burst(z.x, z.y, angle, count, 170, 'blood');
+    addDecal(z.x, z.y, z.r);
+    floaters.push({
+      x: z.x,
+      y: z.y - z.r,
+      text: '+' + z.score,
+      life: 0.7,
+      max: 0.7
+    });
+    score += z.score;
+    zombies.splice(index, 1);
+    playDeath();
+  }
+
+  function updateBullets(dt) {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.px = b.x;
+      b.py = b.y;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      const outside = b.x < -80 || b.y < -80 || b.x > viewW + 80 || b.y > viewH + 80;
+      if (b.life <= 0 || outside) {
+        bullets.splice(i, 1);
+        continue;
+      }
+      let best = -1;
+      let bestT = 2;
+      for (let j = 0; j < zombies.length; j++) {
+        const z = zombies[j];
+        const t = segmentHitT(b.px, b.py, b.x, b.y, z.x, z.y, z.r + 2);
+        if (t >= 0 && t < bestT) {
+          bestT = t;
+          best = j;
+        }
+      }
+      if (best >= 0) {
+        const z = zombies[best];
+        const ang = Math.atan2(b.vy, b.vx);
+        z.hp -= BULLET_DMG;
+        z.flash = 1;
+        burst(z.x, z.y, ang, 7, 130, 'blood');
+        addDecal(z.x, z.y, 5);
+        if (z.hp <= 0) killAt(best, ang);
+        else {
+          z.x += Math.cos(ang) * 5;
+          z.y += Math.sin(ang) * 5;
+          playHit();
+        }
+        bullets.splice(i, 1);
+      }
+    }
+  }
+
+  function updateFx(dt) {
+    const damp = Math.pow(0.05, dt);
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= damp;
+      p.vy *= damp;
+      p.life -= dt;
+      if (p.shape === 'rect') p.rot += dt * 6;
+    }
+    compact(particles);
+    for (let i = 0; i < flashes.length; i++) flashes[i].life -= dt;
+    compact(flashes);
+    for (let i = 0; i < floaters.length; i++) {
+      floaters[i].y -= 30 * dt;
+      floaters[i].life -= dt;
+    }
+    compact(floaters);
+    shx *= Math.exp(-9 * dt);
+    shy *= Math.exp(-9 * dt);
+    if (Math.abs(shx) < 0.05) shx = 0;
+    if (Math.abs(shy) < 0.05) shy = 0;
+    hurtVignette = Math.max(0, hurtVignette - dt / 0.38);
+  }
+
+  function compact(arr) {
+    let w = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].life > 0) arr[w++] = arr[i];
+    }
+    arr.length = w;
+  }
+
+  function updateMenu(dt) {
+    player.x = viewW / 2;
+    player.y = viewH / 2;
+    player.phase += dt * 1.6;
+    player.aim = Math.sin(player.phase * 0.4) * 0.55 - Math.PI / 2;
+    layoutDecor();
+    for (let i = 0; i < decor.length; i++) {
+      const d = decor[i];
+      d.x += d.dir * d.speed * dt;
+      d.phase += dt * 6;
+      d.angle = d.dir > 0 ? 0 : Math.PI;
+      if (d.x < -40) d.x = viewW + 30;
+      if (d.x > viewW + 40) d.x = -30;
+    }
+  }
+
+  function updatePlay(dt) {
+    clock += dt;
+    updatePlayer(dt);
+    if (mode !== 'play') return;
+    updateFlow(dt);
+    if (mode !== 'play') return;
+    updateZombies(dt);
+    if (mode !== 'play') return;
+    separateZombies();
+    updateBullets(dt);
+    updateFx(dt);
+  }
+
+  function drawPerson(kind, phase, flashAmt, shirt) {
+    const brute = kind === 'brute';
+    const zombie = kind !== 'player';
+    const scale = brute ? 1.4 : (kind === 'player' ? 1.06 : 1);
+    ctx.scale(scale, scale);
+    const step = Math.sin(phase);
+    const step2 = Math.sin(phase + Math.PI);
+    const skin = zombie ? (brute ? '#667448' : '#7f9658') : '#e4c6a4';
+    const cloth = shirt || (zombie ? '#3e4634' : '#3d4c36');
+    const leg = zombie ? '#24261f' : '#2a3144';
+    const flash = flashAmt > 0 ? flashAmt : 0;
+
+    ctx.strokeStyle = mixWhite(leg, flash);
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, 3.4);
+    ctx.lineTo(-9 + step * 3.4, 4.4);
+    ctx.moveTo(-2, -3.4);
+    ctx.lineTo(-9 + step2 * 3.4, -4.4);
+    ctx.stroke();
+
+    ctx.fillStyle = mixWhite('#161714', flash);
+    ctx.beginPath();
+    ctx.ellipse(-9 + step * 3.4, 4.6, 2.8, 1.7, 0.3, 0, Math.PI * 2);
+    ctx.ellipse(-9 + step2 * 3.4, -4.6, 2.8, 1.7, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = mixWhite(cloth, flash);
+    pathRoundRect(-7, -7, 14, 14, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (zombie) {
+      ctx.fillStyle = mixWhite(brute ? '#3a2a24' : '#5a3a32', flash);
+      ctx.fillRect(-2, -5, 6.5, 10);
+    } else {
+      ctx.fillStyle = mixWhite('#241f18', flash);
+      ctx.fillRect(-1, -7, 2.4, 14);
+    }
+
+    ctx.strokeStyle = mixWhite(skin, flash);
+    ctx.lineWidth = brute ? 4.2 : 3.2;
+    if (zombie) {
+      ctx.beginPath();
+      ctx.moveTo(3, -4.5);
+      ctx.quadraticCurveTo(11, -8 + step, 16 + step * 0.8, -1.5);
+      ctx.moveTo(3, 4.5);
+      ctx.quadraticCurveTo(10, 7, 15, 2 + step2 * 0.6);
+      ctx.stroke();
+      ctx.fillStyle = mixWhite(skin, flash);
+      ctx.beginPath();
+      ctx.arc(16 + step * 0.8, -1.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(15, 2 + step2 * 0.6, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(2, -5);
+      ctx.lineTo(8, -3.2);
+      ctx.moveTo(3, 5);
+      ctx.lineTo(12, 2.1);
+      ctx.stroke();
+      ctx.fillStyle = mixWhite('#1b1c1a', flash);
+      pathRoundRect(11, 0.2, 12, 3, 0.7);
+      ctx.fill();
+      ctx.fillRect(12.4, 2.8, 2.6, 3.4);
+    }
+
+    ctx.fillStyle = mixWhite(skin, flash);
+    ctx.beginPath();
+    ctx.arc(6.5, 0, brute ? 5.5 : 4.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = mixWhite(zombie ? '#3a442c' : '#242a38', flash);
+    ctx.beginPath();
+    ctx.arc(5.6, -0.6, brute ? 5.5 : 4.7, Math.PI * 0.95, Math.PI * 1.85);
+    ctx.fill();
+    if (!zombie) {
+      ctx.fillStyle = mixWhite('#242a38', flash);
+      ctx.fillRect(7.2, -1.3, 5, 1.7);
+    }
+
+    const eye = brute ? '#e04a3f' : '#1a120c';
+    ctx.fillStyle = flash > 0.45 ? '#fff' : eye;
+    ctx.fillRect(8.5, -1.7, 1.5, 1.5);
+    ctx.fillRect(8.5, 0.8, 1.5, 1.5);
+
+    if (zombie) {
+      ctx.strokeStyle = '#3a1412';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(8.4, 2.5, 1.5, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    }
+  }
+
+  function drawActor(x, y, angle, kind, phase, flashAmt, shirt, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    const sr = kind === 'brute' ? 16 : 11;
+    ctx.ellipse(0, 5, sr, sr * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(angle);
+    drawPerson(kind, phase, flashAmt, shirt);
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const blink = mode === 'play' && player.iframe > 0 && Math.floor(clock * 14) % 2 === 0;
+    drawActor(
+      player.x,
+      player.y,
+      player.aim,
+      'player',
+      player.phase,
+      0,
+      '#3f5138',
+      blink ? 0.4 : 1
+    );
+  }
+
+  function drawZombie(z) {
+    drawActor(z.x, z.y, z.angle, z.type, z.phase, z.flash, z.shirt, 1);
+    if (!z.isDecor && z.hp < z.maxHp) {
+      const w = 24;
+      const x = z.x - w / 2;
+      const y = z.y - z.r - 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x, y, w, 3);
+      ctx.fillStyle = z.type === 'brute' ? '#c4372f' : '#d7d0bc';
+      ctx.fillRect(x, y, w * clamp(z.hp / z.maxHp, 0, 1), 3);
+    }
+  }
+
+  function drawDecals() {
+    for (let i = 0; i < decals.length; i++) {
+      const d = decals[i];
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot);
+      ctx.fillStyle = 'rgba(92, 16, 14, ' + d.a + ')';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, d.rx, d.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBullets() {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      const dx = b.x - b.px;
+      const dy = b.y - b.py;
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = b.x - dx / len * Math.min(26, len);
+      const ty = b.y - dy / len * Math.min(26, len);
+      ctx.strokeStyle = 'rgba(255, 214, 140, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff4d2';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+
+  function drawParticles() {
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'rect') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        ctx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFlashes() {
+    for (let i = 0; i < flashes.length; i++) {
+      const f = flashes[i];
+      const t = clamp(f.life / f.max, 0, 1);
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.a);
+      ctx.globalAlpha = t;
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4 + 6 * t, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffb14a';
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.lineTo(16 + 8 * t, 0);
+      ctx.lineTo(0, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloaters() {
+    ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < floaters.length; i++) {
+      const f = floaters[i];
+      ctx.globalAlpha = clamp(f.life / f.max, 0, 1);
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = '#e0b15a';
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawVignette() {
+    const g = ctx.createRadialGradient(
+      viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.28,
+      viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.68
+    );
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.62)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-30, -30, viewW + 60, viewH + 60);
+    if (hurtVignette > 0) {
+      ctx.fillStyle = 'rgba(140, 24, 18, ' + (0.38 * hurtVignette) + ')';
+      ctx.fillRect(-30, -30, viewW + 60, viewH + 60);
+    }
+  }
+
+  function drawJoystick() {
+    if (!joy.on || mode !== 'play') return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(231, 226, 212, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(joy.ox, joy.oy, JOY_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(224, 177, 90, 0.88)';
+    ctx.beginPath();
+    ctx.arc(joy.ox + joy.dx, joy.oy + joy.dy, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCrosshair(x, y) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(224, 177, 90, 0.95)';
+    ctx.lineWidth = 1.5;
+    const gap = 5;
+    const arm = 8;
+    ctx.beginPath();
+    ctx.moveTo(x - gap - arm, y);
+    ctx.lineTo(x - gap, y);
+    ctx.moveTo(x + gap, y);
+    ctx.lineTo(x + gap + arm, y);
+    ctx.moveTo(x, y - gap - arm);
+    ctx.lineTo(x, y - gap);
+    ctx.moveTo(x, y + gap);
+    ctx.lineTo(x, y + gap + arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    const reduce = reducedMotion();
+    const ox = reduce ? shx * 0.2 : shx;
+    const oy = reduce ? shy * 0.2 : shy;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+    ctx.fillStyle = '#0e100c';
+    ctx.fillRect(-40, -40, viewW + 80, viewH + 80);
+    if (gctx) ctx.drawImage(ground, 0, 0, viewW, viewH);
+    drawDecals();
+
+    const actors = [];
+    if (mode === 'menu') {
+      for (let i = 0; i < decor.length; i++) actors.push(decor[i]);
+    } else {
+      for (let i = 0; i < zombies.length; i++) actors.push(zombies[i]);
+    }
+    actors.push({ isPlayer: true, y: player.y });
+    actors.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < actors.length; i++) {
+      if (actors[i].isPlayer) drawPlayer();
+      else drawZombie(actors[i]);
+    }
+
+    drawBullets();
+    drawParticles();
+    drawFlashes();
+    drawFloaters();
+    drawVignette();
+    drawJoystick();
+    if (mode === 'play' && aimTouch.active) drawCrosshair(aimTouch.x, aimTouch.y);
+    else if (mode === 'play' && lastPointer !== 'touch' && mouse.valid) drawCrosshair(mouse.x, mouse.y);
+  }
+
+  function syncHud() {
+    if (mode !== 'play') return;
+    setText(elScore, String(score));
+    setText(elWave, String(wave));
+    setText(elHpNum, String(Math.ceil(player.hp)));
+    elHpFill.style.width = (player.hp / PLAYER_MAX_HP * 100) + '%';
+    elHpWrap.classList.toggle('low', player.hp > 0 && player.hp <= 30);
+    setText(elRemain, String(zombies.length + Math.max(0, queued)));
+    if (reload > 0) setText(elAmmoNum, 'Reloading');
+    else setText(elAmmoNum, ammo + '/' + MAG);
+    const shown = reload > 0 ? Math.floor((1 - reload / RELOAD_TIME) * MAG) : ammo;
+    for (let i = 0; i < pipEls.length; i++) {
+      pipEls[i].className = i < shown ? 'on' : '';
+    }
+    elReloadFill.style.width = (reload > 0 ? (1 - reload / RELOAD_TIME) * 100 : 0) + '%';
+  }
+
+  function loop(ts) {
+    if (!lastTs || skipDt) {
+      lastTs = ts;
+      skipDt = false;
+    }
+    let dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (dt < 0) dt = 0;
+    if (dt > 0.05) dt = 0.05;
+    if (mode === 'menu') updateMenu(dt);
+    else if (mode === 'play') updatePlay(dt);
+    draw();
+    syncHud();
+    window.requestAnimationFrame(loop);
+  }
+
+  function onKeyDown(e) {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright') {
+      e.preventDefault();
+    }
+    if (k === ' ' && (e.target === document.body || e.target === canvas)) e.preventDefault();
+    keys.add(k);
+    if (e.repeat) return;
+    if ((k === 'p' || k === 'escape') && (mode === 'play' || mode === 'pause')) {
+      e.preventDefault();
+      togglePause();
+    } else if (k === 'r') {
+      tryReload();
+    } else if (k === 'm') {
+      toggleMute();
+    } else if ((k === 'enter' || k === ' ') && mode === 'menu' && (e.target === document.body || e.target === canvas)) {
+      startGame();
+    }
+  }
+
+  function onKeyUp(e) {
+    keys.delete(e.key.toLowerCase());
+  }
+
+  function buildPips() {
+    elPips.textContent = '';
+    for (let i = 0; i < MAG; i++) {
+      const pip = document.createElement('i');
+      if (i < MAG) pip.className = 'on';
+      elPips.appendChild(pip);
+      pipEls.push(pip);
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') e.preventDefault();
+    onPointerDown(e);
+  }, { passive: false });
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  document.addEventListener('touchmove', (e) => {
+    const t = e.target;
+    if (t && t.closest && t.closest('.panel')) return;
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'play') setMode('pause');
+    skipDt = true;
+  });
+
+  el('btn-start').addEventListener('click', startGame);
+  el('btn-pause').addEventListener('click', togglePause);
+  el('btn-resume').addEventListener('click', togglePause);
+  el('btn-restart').addEventListener('click', startGame);
+  el('btn-restart-pause').addEventListener('click', startGame);
+  el('btn-reload').addEventListener('click', tryReload);
+  for (let i = 0; i < muteButtons.length; i++) {
+    muteButtons[i].addEventListener('click', toggleMute);
+  }
+
+  buildPips();
+  syncMuteButtons();
+  setText(elMenuBest, formatBest(best));
+  resize();
+  setMode('menu');
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
